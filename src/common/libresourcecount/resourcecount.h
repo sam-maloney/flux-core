@@ -12,7 +12,6 @@
  * integer, an RFC14 range, or an RFC22 idset.
  */
 
-
 #ifndef FLUX_RESOURCECOUNT_H
 #define FLUX_RESOURCECOUNT_H
 
@@ -20,8 +19,8 @@
 #include <jansson.h>
 #include <flux/idset.h>
 
-#define RESOURCECOUNT_INVALID_VALUE    IDSET_INVALID_ID
-#define RESOURCECOUNT_MAX              (IDSET_INVALID_ID - 1)
+#define RESOURCECOUNT_INVALID_VALUE IDSET_INVALID_ID
+#define RESOURCECOUNT_MAX           (IDSET_INVALID_ID - 1)
 
 enum resourcecount_flags {
     RESOURCECOUNT_FLAG_BRACKETS =
