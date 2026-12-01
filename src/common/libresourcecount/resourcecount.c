@@ -24,6 +24,7 @@
 #include "resourcecount.h"
 
 struct resourcecount {
+    unsigned int current;
     unsigned int min; // also stores simple integer value
     unsigned int max;
     unsigned int operand;
@@ -78,7 +79,7 @@ struct resourcecount *resourcecount_create (json_t *json_count,
                        RESOURCECOUNT_MAX);
             goto error;
         }
-        count->min = integer_value;
+        count->min = count->current = integer_value;
         count->isinteger = true;
         return count;
     }
@@ -215,14 +216,16 @@ struct resourcecount *resourcecount_decode (const char *s)
     // first try as a simple integer
     if (strtoui_check (ep, &ep, &count->min) < 0) {
         goto error;
-    } else if (*ep == '\0') {
+    }
+    count->current = count->min;
+    if (*ep == '\0') {
         count->isinteger = true;
         goto success;
     }
     // assume it wasn't just a simple integer and carry on; first try as ideset
     if ((count->idset = idset_decode (s))
          && !idset_empty (count->idset)
-         && idset_first (count->idset) != 0) {
+         && resourcecount_first (count) != 0) {
         count->min = 0;
         goto success;
     }
@@ -381,7 +384,7 @@ static unsigned int root (unsigned int value, unsigned int exp)
     return lo;
 }
 
-unsigned int resourcecount_first (const struct resourcecount *count)
+unsigned int resourcecount_first (struct resourcecount *count)
 {
     unsigned int first = RESOURCECOUNT_INVALID_VALUE;
 
@@ -404,37 +407,42 @@ unsigned int resourcecount_first (const struct resourcecount *count)
         } else if (count->idset) {
             first = idset_first (count->idset);
         }
+        count->current = first;
     }
+
     return first;
 }
 
-unsigned int resourcecount_next (const struct resourcecount *count, unsigned int value)
+unsigned int resourcecount_next (struct resourcecount *count)
 {
     unsigned int next = RESOURCECOUNT_INVALID_VALUE;
 
-    if (count) {
+    if (count && count->current != RESOURCECOUNT_INVALID_VALUE) {
         if (count->isrange) {
             if (count->operator == '+') {
-                if (count->max > value && count->max - value >= count->operand) {
-                    next = value + count->operand;
+                if (count->max - count->current >= count->operand) {
+                    next = count->current + count->operand;
                 }
             } else if (count->operator == '*') {
-                next = count->max / count->operand < value ? RESOURCECOUNT_INVALID_VALUE
-                                                           : value * count->operand;
+                next = count->max / count->operand < count->current
+                           ? RESOURCECOUNT_INVALID_VALUE
+                           : count->current * count->operand;
             } else if (count->operator == '^') {
-                next = power (root (value, count->operand) + 1, count->operand);
+                next = power (root (count->current, count->operand) + 1,
+                              count->operand);
                 if (next > count->max) {
                     next = RESOURCECOUNT_INVALID_VALUE;
                 }
             }
         } else if (count->idset) {
-            next = idset_next (count->idset, value);
+            next = idset_next (count->idset, count->current);
         }
+        count->current = next;
     }
     return next;
 }
 
-unsigned int resourcecount_bounded_last (const struct resourcecount *count,
+unsigned int resourcecount_bounded_last (struct resourcecount *count,
                                          unsigned int bound)
 {
     unsigned int last = RESOURCECOUNT_INVALID_VALUE;
@@ -452,10 +460,9 @@ unsigned int resourcecount_bounded_last (const struct resourcecount *count,
                     last = RESOURCECOUNT_INVALID_VALUE;
                 }
             } else {
-                unsigned int tmp = count->min;
-                while (tmp <= bound) {
-                    last = tmp;
-                    tmp = resourcecount_next (count, tmp);
+                last = count->current = count->min;
+                while (resourcecount_next (count) <= bound) {
+                    last = count->current;
                 }
             }
         } else if (count->idset) {
@@ -463,11 +470,12 @@ unsigned int resourcecount_bounded_last (const struct resourcecount *count,
                        ? idset_prev (count->idset, bound + 1)
                        : idset_last (count->idset);
         }
+        count->current = last;
     }
     return last;
 }
 
-unsigned int resourcecount_last (const struct resourcecount *count)
+unsigned int resourcecount_last (struct resourcecount *count)
 {
     return resourcecount_bounded_last (count, RESOURCECOUNT_MAX);
 }

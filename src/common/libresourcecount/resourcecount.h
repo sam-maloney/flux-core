@@ -52,31 +52,33 @@ struct resourcecount *resourcecount_decode (const char *s);
  */
 char *resourcecount_encode (const struct resourcecount *count, int flags);
 
-/* Return the first value in the resourcecount.
+/* Return the first valid value in count.
  * Returns RESOURCECOUNT_INVALID_VALUE if count is NULL.
+ * Leaves internal cursor equal to the returned value.
  */
-unsigned int resourcecount_first (const struct resourcecount *count);
+unsigned int resourcecount_first (struct resourcecount *count);
 
-/* Return the next value in the resourcecount.
- * Returns RESOURCECOUNT_INVALID_VALUE if 'value' is the last valid value,
+/* Return the next valid value in count.
+ * Returns RESOURCECOUNT_INVALID_VALUE if last valid value already reached,
  * or if count is NULL or a simple integer (as there is no "next" value).
- * N.B. if count->isrange, this does not check if 'value' is a valid value;
- * it should only be called using valid values produced by prior calls to
- * resourcecount_first or resourcecount_next.
+ * Leaves internal cursor equal to the returned value.
  */
-unsigned int resourcecount_next (const struct resourcecount *count, unsigned int value);
+unsigned int resourcecount_next (struct resourcecount *count);
 
 /* Return the largest valid value in the count less than or equal to bound.
- * Returns RESOURCECOUNT_INVALID_VALUE if the count is NULL.
+ * Returns RESOURCECOUNT_INVALID_VALUE if the count is NULL or if bound is
+ * less than the first valid value.
+ * Leaves internal cursor equal to the returned value.
  */
-unsigned int resourcecount_bounded_last (const struct resourcecount *count,
+unsigned int resourcecount_bounded_last (struct resourcecount *count,
                                          unsigned int bound);
 
 /* Return the largest valid value in the count.
  * Returns RESOURCECOUNT_INVALID_VALUE if the count is NULL.
+ * Leaves internal cursor equal to the returned value.
  * N.B. if isrange, this value can be less than max.
  */
-unsigned int resourcecount_last (const struct resourcecount *count);
+unsigned int resourcecount_last (struct resourcecount *count);
 
 /* Returns true if count is a simple integer.
  * Returns false otherwise, or if count is NULL.

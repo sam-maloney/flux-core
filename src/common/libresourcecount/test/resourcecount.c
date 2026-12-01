@@ -341,7 +341,7 @@ void test_iteration (void)
                 int value = resourcecount_first (count);
                 while (value != RESOURCECOUNT_INVALID_VALUE) {
                     i += sprintf (s + i, "%u,", value);
-                    value = resourcecount_next (count, value);
+                    value = resourcecount_next (count);
                 }
                 s[i - 1] = '\0';
                 bool match = streq (s, ip->out);
@@ -366,8 +366,8 @@ void test_iteration (void)
         "resourcecount_create (NULL, NULL) == NULL works");
     ok (resourcecount_first (NULL) == RESOURCECOUNT_INVALID_VALUE,
         "resourcecount_first (NULL) == RESOURCECOUNT_INVALID_VALUE works");
-    ok (resourcecount_next (NULL, 2) == RESOURCECOUNT_INVALID_VALUE,
-        "resourcecount_next (NULL, ...) == RESOURCECOUNT_INVALID_VALUE works");
+    ok (resourcecount_next (NULL) == RESOURCECOUNT_INVALID_VALUE,
+        "resourcecount_next (NULL) == RESOURCECOUNT_INVALID_VALUE works");
     ok (resourcecount_last (NULL) == RESOURCECOUNT_INVALID_VALUE,
         "resourcecount_last (NULL) == RESOURCECOUNT_INVALID_VALUE works");
 }
@@ -507,7 +507,7 @@ void test_overflow (void)
 
         errno = 0;
         count = resourcecount_decode (overflow_inputs[i]);
-        unsigned int result = resourcecount_next (count, resourcecount_first (count));
+        unsigned int result = resourcecount_next (count);
         bool match = result == RESOURCECOUNT_INVALID_VALUE;
         ok (count && match,
             "resourcecount_next catches overflow in '%s'",
