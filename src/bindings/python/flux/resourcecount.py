@@ -32,7 +32,7 @@ class ResourceCountIterator:
         if self._next == RESOURCECOUNT_INVALID_VALUE * self._count.scale_factor:
             raise StopIteration
         result = self._next
-        self._next = self._count.next(result)
+        self._next = self._count.next()
         return result
 
 
@@ -171,14 +171,17 @@ class ResourceCount(WrapperPimpl):
         """
         return None if self.is_unbounded else self.pimpl.last() * self.scale_factor
 
-    def next(self, i):
-        """Return the next value that the count may take after value i"""
-        self._check_integer(i, "next")
-        return self.pimpl.next(i // self.scale_factor) * self.scale_factor
+    def next(self):
+        """Return the next valid value that the count may take"""
+        return self.pimpl.next() * self.scale_factor
 
     def scale(self, factor):
         """Scale the values of the count by an integer factor"""
         self._check_integer(factor, "next")
+        if not isinstance(factor, numbers.Integral):
+            raise TypeError(f"ResourceCount.next supports integers, not {type(factor)}")
+        if factor < 0:
+            raise ValueError("negative integer passed to ResourceCount.next")
         self.scale_factor = factor
         return self
 
