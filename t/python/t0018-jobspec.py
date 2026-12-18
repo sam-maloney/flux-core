@@ -13,12 +13,14 @@ import datetime
 import json
 import os
 import pathlib
+import resource
 import shutil
 import signal
 import tempfile
 import textwrap
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 import subflux  # noqa: F401 - sets up PYTHONPATH
 from flux.job import JobspecV1
@@ -209,6 +211,16 @@ class TestJobspec(unittest.TestCase):
             JobspecV1.from_command(["sleep", "0"], env_expand=1)
         with self.assertRaises(ValueError):
             JobspecV1.from_command(["sleep", "0"], rlimits=True)
+
+    def test_12_rlimit_unlimited_encoded_as_minus_one(self):
+        # Python 3.15+ represents RLIM_INFINITY as a positive uint64 value,
+        # which jansson cannot encode as a signed integer.
+        infinity = (1 << 64) - 1
+        with mock.patch.object(resource, "RLIM_INFINITY", infinity):
+            jobspec = JobspecV1.from_command(
+                ["sleep", "0"], rlimits={"nofile": infinity}
+            )
+        self.assertEqual(jobspec.getattr("system.shell.options.rlimit"), {"nofile": -1})
 
     def test_13_environment_default(self):
         jobspec = JobspecV1.from_command(["sleep", "0"])

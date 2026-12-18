@@ -11,13 +11,15 @@
 
 import json
 import os
+import resource
 import signal
 import tempfile
 import unittest
+from unittest import mock
 
 import subflux  # noqa: F401 - sets up PYTHONPATH
 from flux.job import BatchConfig
-from flux.job._utils import decode_signal
+from flux.job._utils import decode_signal, get_filtered_rlimits
 from pycotap import TAPTestRunner
 
 
@@ -110,6 +112,28 @@ class TestDecodeSignal(unittest.TestCase):
     def test_05_invalid_raises(self):
         with self.assertRaises(ValueError):
             decode_signal("NOTASIGNAL")
+
+
+class TestRlimits(unittest.TestCase):
+    UINT64_MAX = (1 << 64) - 1
+
+    def test_01_unlimited_encoded_as_minus_one(self):
+        # Python 3.15+ makes RLIM_INFINITY a positive value that cannot be
+        # decoded by jansson as a signed integer, such as UINT64_MAX.
+        with mock.patch.object(resource, "RLIM_INFINITY", self.UINT64_MAX):
+            with mock.patch.object(
+                resource, "getrlimit", return_value=(self.UINT64_MAX, self.UINT64_MAX)
+            ):
+                rlimits = get_filtered_rlimits(["-*", "nofile"])
+        self.assertEqual(rlimits, {"nofile": -1})
+
+    def test_02_explicit_unlimited_encoded_as_minus_one(self):
+        with mock.patch.object(resource, "RLIM_INFINITY", self.UINT64_MAX):
+            with mock.patch.object(
+                resource, "getrlimit", return_value=(self.UINT64_MAX, self.UINT64_MAX)
+            ):
+                rlimits = get_filtered_rlimits(["-*", "nofile=unlimited"])
+        self.assertEqual(rlimits, {"nofile": -1})
 
 
 if __name__ == "__main__":
