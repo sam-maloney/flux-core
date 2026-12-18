@@ -35,6 +35,7 @@ from flux.job._utils import (
     normalize_conf,
     parse_jobspec_keyval,
     parse_signal_option,
+    rlimit_value_to_json,
 )
 from flux.resourcecount import ResourceCount
 from flux.util import Fileref, del_treedict, parse_fsd, set_treedict
@@ -699,6 +700,8 @@ class Jobspec(object):
         """
         set job attribute: shell option
         """
+        if key == "rlimit" and isinstance(val, abc.Mapping):
+            val = {name: rlimit_value_to_json(limit) for name, limit in val.items()}
         self.setattr("system.shell.options." + key, val)
 
     def dumps(self, **kwargs):

@@ -188,6 +188,21 @@ def filter_dict(env, pattern, reverseMatch=True):
     return {k: v for k, v in env.items() if regex.match(k)}
 
 
+def rlimit_value_to_json(value):
+    """
+    Convert an rlimit value to a JSON-encodable integer.
+
+    Python 3.15 changed resource.RLIM_INFINITY from -1 to a positive value
+    (e.g. UINT64_MAX on 64-bit systems), which cannot be represented by
+    jansson's signed json_int_t (`long long` if supported). Instead encode
+    unlimited limits as -1 for  compatibility with the rlimit shell plugin,
+    which translates negative values to RLIM_INFINITY.
+    """
+    if value == resource.RLIM_INFINITY or value > (1 << 63) - 1:
+        return -1
+    return value
+
+
 def get_rlimits(name="*"):
     """
     Return set of rlimits matching `name` in a dict
@@ -198,7 +213,7 @@ def get_rlimits(name="*"):
         soft, hard = resource.getrlimit(getattr(resource, limit))
         #  Remove RLIMIT_ prefix and lowercase the result for compatibility
         #  with rlimit shell plugin:
-        rlimits[limit[7:].lower()] = soft
+        rlimits[limit[7:].lower()] = rlimit_value_to_json(soft)
     if not rlimits:
         raise ValueError(f'No corresponding rlimit matching "{name}"')
     return rlimits
@@ -250,7 +265,7 @@ def get_filtered_rlimits(user_rules=None):
                     raise ValueError(f'Invalid rlimit "{name}"')
                 #  limit with value sets limit to that value
                 if rest[0] in ("unlimited", "infinity", "inf"):
-                    value = resource.RLIM_INFINITY
+                    value = rlimit_value_to_json(resource.RLIM_INFINITY)
                 else:
                     try:
                         value = int(rest[0])

@@ -99,6 +99,7 @@ static int rlimit_init (flux_plugin_t *p,
     }
     json_object_foreach (o, key, value) {
         int resource;
+        json_int_t val;
         struct rlimit rlim;
         if (!json_is_integer (value)
             || (resource = rlimit_name_to_string (key)) < 0) {
@@ -115,7 +116,8 @@ static int rlimit_init (flux_plugin_t *p,
             shell_log_errno ("getrlimit %s", key);
             continue;
         }
-        rlim.rlim_cur = json_integer_value (value);
+        val = json_integer_value (value);
+        rlim.rlim_cur = val < 0 ? RLIM_INFINITY : val;
         if (rlim.rlim_max != RLIM_INFINITY
             && (rlim.rlim_max < rlim.rlim_cur
                 || rlim.rlim_cur == RLIM_INFINITY)) {
